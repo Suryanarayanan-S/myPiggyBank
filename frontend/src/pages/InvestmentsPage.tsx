@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { AlertTriangle, Pencil, Plus, Upload } from 'lucide-react';
+import { AlertTriangle, Pencil, Plus } from 'lucide-react';
 import { useMe } from '../auth/auth';
 import { HoldingActivity, HoldingForm } from '../components/investments/HoldingDialogs';
 import { HoldingsImport } from '../components/investments/HoldingsImport';
@@ -12,7 +12,7 @@ import { TradebookImport } from '../components/investments/TradebookImport';
 import { TradeRepublicImport } from '../components/investments/TradeRepublicImport';
 import { DividendCheck } from '../components/investments/DividendCheck';
 import { CorporateHistory } from '../components/investments/CorporateHistory';
-import { Tile } from '../components/investments/Tiles';
+import { ImportMenu, ReturnsCard, TodayCard } from '../components/investments/MarketHero';
 import { ValueChart } from '../components/charts/ValueChart';
 import { useInvestmentHistory, useRange } from '../lib/history';
 
@@ -152,15 +152,16 @@ export function InvestmentsPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => setDialog({ kind: 'import' })}>
-            <Upload size={16} aria-hidden /> Import from Zerodha
-          </Button>
-          <Button variant="secondary" onClick={() => setDialog({ kind: 'tradebook' })}>
-            <Upload size={16} aria-hidden /> Import tradebook
-          </Button>
-          <Button variant="secondary" onClick={() => setDialog({ kind: 'tradeRepublic' })}>
-            <Upload size={16} aria-hidden /> Import from Trade Republic
-          </Button>
+          <ImportMenu
+            items={[
+              { label: 'Import from Zerodha', onSelect: () => setDialog({ kind: 'import' }) },
+              { label: 'Import tradebook', onSelect: () => setDialog({ kind: 'tradebook' }) },
+              {
+                label: 'Import from Trade Republic',
+                onSelect: () => setDialog({ kind: 'tradeRepublic' }),
+              },
+            ]}
+          />
           <Button onClick={() => setDialog({ kind: 'form' })}>
             <Plus size={16} aria-hidden /> Add holding
           </Button>
@@ -202,46 +203,6 @@ export function InvestmentsPage() {
             <LivePrices />
           </div>
           <CorporateActions holdings={open} onOpen={(id) => setDialog({ kind: 'activity', id })} />
-          <div
-            className={clsx('grid grid-cols-2 gap-3', xirr ? 'lg:grid-cols-5' : 'lg:grid-cols-4')}
-          >
-            <Tile label="Value" value={formatMoney(s.value, s.currency)} />
-            <Tile
-              label="Invested"
-              value={formatMoney(s.invested, s.currency)}
-              hint="cost of what you hold"
-            />
-            <Tile
-              label="Gain / loss"
-              value={signed(s.unrealised, s.currency)}
-              hint={[
-                s.invested > 0
-                  ? formatPercent(Math.round((s.unrealised * 10_000) / s.invested))
-                  : null,
-                `${split.profit} in profit · ${split.loss} in loss`,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-              tone={s.unrealised}
-            />
-            <Tile
-              label="Dividends & interest"
-              value={formatMoney(s.dividends, s.currency)}
-              hint={`profit booked on sales: ${signed(s.realised, s.currency)}`}
-            />
-            {xirr && (
-              <Tile
-                label="XIRR"
-                value={`${xirr.rate >= 0 ? '+' : ''}${formatPercent(Math.round(xirr.rate * 10_000))}`}
-                hint={`a year, since ${dayLabel(xirr.since)}${
-                  (data.data?.holdings ?? []).some((h) => h.currency !== s.currency)
-                    ? ` (${s.currency} holdings only)`
-                    : ''
-                }`}
-                tone={xirr.rate}
-              />
-            )}
-          </div>
           {open.some((h) => h.currency !== s.currency) && (
             <p className="text-xs text-slate-500">
               Totals in {s.currency} use today’s exchange rates, also for past sales and dividends.
@@ -254,20 +215,54 @@ export function InvestmentsPage() {
               {s.unconverted.map((u) => formatMoney(u.amount, u.currency)).join(', ')}
             </p>
           )}
-          {history?.currency === s.currency && history.parts.market && (
-            <ValueChart
-              title="Market value"
-              points={history.days.map((date, i) => ({ date, value: history.parts.market![i]! }))}
-              currency={s.currency}
-              range={range}
-              onRange={setRange}
-              note={
-                hidden.length > 0
-                  ? 'All demat accounts, also those hidden above; at the prices of each day.'
-                  : 'At the prices of each day; what was bought counts from the day it was bought.'
-              }
-            />
-          )}
+          <div className="grid gap-5 lg:grid-cols-3">
+            {history?.currency === s.currency && history.parts.market ? (
+              <ValueChart
+                className="lg:col-span-2"
+                title="Market value"
+                points={history.days.map((date, i) => ({
+                  date,
+                  value: history.parts.market![i]!,
+                }))}
+                currency={s.currency}
+                range={range}
+                onRange={setRange}
+                height={240}
+                note={
+                  hidden.length > 0
+                    ? 'All demat accounts, also those hidden above; at the prices of each day.'
+                    : 'At the prices of each day; what was bought counts from the day it was bought.'
+                }
+              />
+            ) : (
+              <Card className="lg:col-span-2">
+                <p className="text-sm font-medium text-slate-500">Market value</p>
+                <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">
+                  {formatMoney(s.value, s.currency)}
+                </p>
+              </Card>
+            )}
+            <div className="space-y-5">
+              <ReturnsCard
+                summary={s}
+                xirr={xirr}
+                xirrNote={
+                  xirr &&
+                  `a year, since ${dayLabel(xirr.since)}${
+                    (data.data?.holdings ?? []).some((h) => h.currency !== s.currency)
+                      ? ` (${s.currency} holdings only)`
+                      : ''
+                  }`
+                }
+                split={split}
+              />
+              <TodayCard
+                holdings={open}
+                currency={s.currency}
+                onOpen={(id) => setDialog({ kind: 'activity', id })}
+              />
+            </div>
+          </div>
           <div
             role="tablist"
             aria-label="Investments view"

@@ -236,6 +236,14 @@ test('a Zerodha holdings file becomes holdings and replaces the manual asset', a
     .getByRole('navigation', { name: 'Investments pages' })
     .getByRole('link', { name: 'Market' })
     .click();
+  // one Import button: its first choice takes the focus; Escape closes it and gives it back
+  const importButton = page.getByRole('button', { name: 'Import', exact: true });
+  await importButton.click();
+  await expect(page.getByRole('button', { name: 'Import from Zerodha' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Import from Zerodha' })).toBeHidden();
+  await expect(importButton).toBeFocused();
+  await importButton.click();
   await page.getByRole('button', { name: 'Import from Zerodha' }).click();
   const d = page.getByRole('dialog', { name: 'Import holdings' });
   await expect(d.getByLabel('Which demat is this?')).toHaveValue(/.+/); // the logged-in person
@@ -379,13 +387,22 @@ test('a Zerodha holdings file becomes holdings and replaces the manual asset', a
     'aria-pressed',
     'true',
   );
+  await card('Account').getByRole('button', { name: 'Current' }).click();
+  await expect(card('Account')).toContainText('94.5 %');
+  // one split at a time: the sectors keep their own switch
+  await page
+    .getByRole('group', { name: 'Spread by' })
+    .getByRole('button', { name: 'Sectors' })
+    .click();
   await expect(card('Sectors').getByRole('button', { name: 'Current' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
-  await card('Account').getByRole('button', { name: 'Current' }).click();
-  await expect(card('Account')).toContainText('94.5 %');
   await expect(card('Sectors')).toContainText('Not classified');
+  await page
+    .getByRole('group', { name: 'Spread by' })
+    .getByRole('button', { name: 'Account' })
+    .click();
   // A one-group split (all shares unclassified here) is not drawn as a donut.
   await expect(page.getByRole('heading', { name: /^Market cap/ })).toHaveCount(0);
   // Contributors to returns, in rupees.
@@ -478,6 +495,7 @@ test('a Zerodha holdings file becomes holdings and replaces the manual asset', a
   await expect(page.getByLabel('Gold 24K per gram')).toBeChecked();
   await expect(page.getByLabel('Gold, world price ($ per ounce)')).toBeChecked();
   // The full tradebook: real buy dates (INFY in two lots, GOLDBEES in one), and the XIRR.
+  await page.getByRole('button', { name: 'Import' }).click();
   await page.getByRole('button', { name: 'Import tradebook' }).click();
   const tb = page.getByRole('dialog', { name: 'Import tradebook' });
   await tb.getByLabel('Tradebook (CSV)').setInputFiles({

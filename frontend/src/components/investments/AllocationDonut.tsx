@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import clsx from 'clsx';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { ChartCard, DataTable } from '../dashboard/ChartCard';
@@ -28,11 +29,14 @@ export function AllocationDonut({
   grouping,
   currency,
   subtitle,
+  controls,
 }: {
   holdings: Holding[];
   grouping: Grouping;
   currency: string;
   subtitle?: string;
+  /** above the donut and its table (e.g. which split to show) */
+  controls?: ReactNode;
 }) {
   // each donut remembers its own switch on this browser
   const [measure, setMeasure] = useRemembered<Measure>(
@@ -51,6 +55,7 @@ export function AllocationDonut({
     <ChartCard
       title={grouping.title}
       subtitle={subtitle}
+      controls={controls}
       table={
         <DataTable
           head={['Group', 'Current', 'Share', 'Invested', 'Share']}

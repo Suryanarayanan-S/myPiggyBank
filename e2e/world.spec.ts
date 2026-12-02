@@ -57,6 +57,7 @@ test('a Trade Republic export becomes euro holdings in a broker account, with it
   await expect(page.getByRole('heading', { name: 'Hello, Surya' })).toBeVisible();
 
   await page.goto('/investments/market');
+  await page.getByRole('button', { name: 'Import' }).click();
   await page.getByRole('button', { name: 'Import from Trade Republic' }).click();
   const d = page.getByRole('dialog', { name: 'Import from Trade Republic' });
   // no euro broker account yet: one is made on the spot
@@ -90,6 +91,7 @@ test('a Trade Republic export becomes euro holdings in a broker account, with it
   await expect(payouts.getByRole('row').nth(1)).toContainText('0,57');
 
   // importing the same export again adds nothing
+  await page.getByRole('button', { name: 'Import' }).click();
   await page.getByRole('button', { name: 'Import from Trade Republic' }).click();
   await d.getByLabel('Transactions export (CSV)').setInputFiles({
     name: 'transactions.csv',

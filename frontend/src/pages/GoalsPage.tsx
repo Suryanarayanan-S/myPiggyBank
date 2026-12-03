@@ -36,15 +36,23 @@ export function GoalsPage() {
       ? {
           count: active.length,
           currency: active[0]!.currency,
-          saved: active.reduce((t, g) => t + Math.max(0, g.saved), 0),
+          // a goal past its target adds only its target: the rest is not for the others
+          saved: active.reduce((t, g) => t + Math.min(Math.max(0, g.saved), g.targetAmount), 0),
           target: active.reduce((t, g) => t + g.targetAmount, 0),
           left: active.reduce((t, g) => t + (g.progress.reached ? 0 : g.progress.left), 0),
+          // overdue goals need what is left at once, not each month
           monthly: active.reduce(
-            (t, g) => t + (g.progress.reached ? 0 : (g.progress.monthlyNeeded ?? 0)),
+            (t, g) =>
+              t + (g.progress.reached || g.progress.overdue ? 0 : (g.progress.monthlyNeeded ?? 0)),
             0,
           ),
-          dated: active.filter((g) => g.progress.onTrack !== null).length,
-          onTrack: active.filter((g) => g.progress.onTrack === true).length,
+          now: active.reduce(
+            (t, g) => t + (!g.progress.reached && g.progress.overdue ? g.progress.left : 0),
+            0,
+          ),
+          dated: active.filter((g) => g.targetDate !== null).length,
+          onTrack: active.filter((g) => g.targetDate !== null && g.progress.onTrack === true)
+            .length,
         }
       : null;
   // The entries dialog follows the live list, so new entries show up straight away.
@@ -83,12 +91,17 @@ export function GoalsPage() {
                 </span>
               </ProgressRing>
               <p>
-                <span className="block text-xs text-slate-500">All {sum.count} goals together</span>
+                <span className="block text-xs text-slate-500">
+                  All {sum.count} active goals together
+                </span>
                 <span className="block text-2xl font-semibold tracking-tight tabular-nums">
                   {formatMoney(sum.saved, sum.currency)}
                 </span>
                 <span className="block text-sm text-slate-500">
                   of {formatMoney(sum.target, sum.currency)}
+                  <span className="sr-only">
+                    , {Math.floor((sum.saved * 100) / sum.target)} % saved
+                  </span>
                 </span>
               </p>
             </div>
@@ -104,6 +117,14 @@ export function GoalsPage() {
                   <dt className="text-xs text-slate-500">Needed per month</dt>
                   <dd className="font-semibold tabular-nums">
                     {formatMoney(sum.monthly, sum.currency)}
+                  </dd>
+                </div>
+              )}
+              {sum.now > 0 && (
+                <div>
+                  <dt className="text-xs text-slate-500">Needed now</dt>
+                  <dd className="font-semibold text-rose-600 tabular-nums dark:text-rose-400">
+                    {formatMoney(sum.now, sum.currency)}
                   </dd>
                 </div>
               )}

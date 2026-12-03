@@ -150,3 +150,45 @@ export function Gauge({
     </span>
   );
 }
+
+/**
+ * A share (0…1) as a full ring in one colour on a slim track; `children` goes in the middle.
+ * Decorative: say the figure in words too.
+ */
+export function ProgressRing({
+  fraction,
+  color,
+  size = 64,
+  thickness = 9,
+  children,
+}: {
+  fraction: number;
+  color: string;
+  size?: number;
+  thickness?: number;
+  children?: React.ReactNode;
+}) {
+  const r = 50 - thickness / 2 - 2;
+  const c = 2 * Math.PI * r;
+  const f = Math.min(1, Math.max(0, fraction));
+  return (
+    <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 100 100" width={size} height={size} className="-rotate-90" aria-hidden>
+        <circle cx="50" cy="50" r={r} fill="none" stroke="var(--c-grid)" strokeWidth={thickness} />
+        {f > 0 && (
+          <circle
+            cx="50"
+            cy="50"
+            r={r}
+            fill="none"
+            stroke={color}
+            strokeWidth={thickness}
+            strokeLinecap={f < 1 ? 'round' : 'butt'}
+            strokeDasharray={`${f * c} ${c}`}
+          />
+        )}
+      </svg>
+      <span className="absolute inset-0 flex items-center justify-center">{children}</span>
+    </span>
+  );
+}

@@ -1,6 +1,15 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Pencil, Plus } from 'lucide-react';
+import {
+  Banknote,
+  CreditCard,
+  Landmark,
+  LineChart,
+  Pencil,
+  PiggyBank,
+  Plus,
+  Wallet,
+} from 'lucide-react';
 import { useMe } from '../auth/auth';
 import { AccountForm } from '../components/accounts/AccountForm';
 import { Amount } from '../components/ui/Amount';
@@ -9,7 +18,7 @@ import { Card } from '../components/ui/Card';
 import { Modal } from '../components/ui/Modal';
 import { formatMoney } from '../lib/money';
 import { useAccountLabel, useAccounts, useMembers } from '../lib/queries';
-import { ACCOUNT_TYPES, type Account } from '../lib/types';
+import { ACCOUNT_TYPES, type Account, type AccountType } from '../lib/types';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import type { Converted } from '../lib/dashboardTypes';
@@ -21,7 +30,34 @@ import clsx from 'clsx';
 
 import { ValueChart } from '../components/charts/ValueChart';
 import { Sparkline } from '../components/dashboard/Sparkline';
+import { Wealth } from '../components/wealth/WealthOverview';
 import { useAccountsHistory, useRange } from '../lib/history';
+
+/** Each kind of account's icon and colour. */
+const TYPE_LOOK: Record<AccountType, { Icon: typeof Wallet; color: string }> = {
+  current: { Icon: Landmark, color: 'var(--c-cat-1)' },
+  savings: { Icon: PiggyBank, color: 'var(--c-cat-3)' },
+  tagesgeld: { Icon: PiggyBank, color: 'var(--c-cat-3)' },
+  cash: { Icon: Banknote, color: 'var(--c-cat-6)' },
+  credit_card: { Icon: CreditCard, color: 'var(--c-cat-8)' },
+  investment: { Icon: LineChart, color: 'var(--c-cat-7)' },
+  other: { Icon: Wallet, color: 'var(--c-other)' },
+};
+
+/** The account type's icon on a soft tile of its colour. */
+function TypeBadge({ type }: { type: AccountType }) {
+  const { Icon, color } = TYPE_LOOK[type];
+  return (
+    <span
+      aria-hidden
+      className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl"
+      style={{ color }}
+    >
+      <span className="absolute inset-0 opacity-15" style={{ background: color }} />
+      <Icon size={18} className="relative" />
+    </span>
+  );
+}
 
 export function AccountsPage() {
   const me = useMe();
@@ -62,6 +98,25 @@ export function AccountsPage() {
     byCurrency.set(a.currency, [...(byCurrency.get(a.currency) ?? []), a]);
   }
 
+  const showChart = !!history && currencies.size > 0;
+  // what the open bank and cash accounts hold, in each currency
+  const balances = [...byCurrency]
+    .map(([currency, list]) => {
+      const open = list.filter((a) => !a.archived);
+      return {
+        currency,
+        count: open.length,
+        total: open.reduce((t, a) => t + a.balance, 0),
+        month: open.reduce((t, a) => t + a.monthChange, 0),
+      };
+    })
+    .filter((b) => b.count > 0);
+  const kinds = [
+    ...(accounts.data ?? [])
+      .filter((a) => !a.archived)
+      .reduce((m, a) => m.set(a.type, (m.get(a.type) ?? 0) + 1), new Map<AccountType, number>()),
+  ];
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -81,28 +136,79 @@ export function AccountsPage() {
         </Card>
       )}
 
-      {history && currencies.size > 0 && (
-        <ValueChart
-          title={`Cash in your accounts${currencies.size > 1 || !currencies.has(history.currency) ? ` (in ${history.currency})` : ''}`}
-          points={history.days.map((date, i) => ({ date, value: history.total[i]! }))}
-          currency={history.currency}
-          range={range}
-          onRange={setRange}
-          note={
-            <>
-              Open bank and cash accounts: opening balance plus every transaction up to each day
-              {currencies.size > 1 && ', other currencies at today’s rates'}.
-              {total.data && total.data.unconverted.length > 0 && (
-                <span className="block text-amber-700 dark:text-amber-400">
-                  Not in it (no exchange rate):{' '}
-                  {total.data.unconverted
-                    .map((u) => formatMoney(u.amount, u.currency))
-                    .join(' and ')}
-                </span>
+      {(showChart || balances.length > 0) && (
+        <div className={clsx('grid gap-4', showChart && balances.length > 0 && 'lg:grid-cols-3')}>
+          {showChart && (
+            <ValueChart
+              className={balances.length > 0 ? 'lg:col-span-2' : undefined}
+              title={`Cash in your accounts${currencies.size > 1 || !currencies.has(history.currency) ? ` (in ${history.currency})` : ''}`}
+              points={history.days.map((date, i) => ({ date, value: history.total[i]! }))}
+              currency={history.currency}
+              range={range}
+              onRange={setRange}
+              note={
+                <>
+                  Open bank and cash accounts: opening balance plus every transaction up to each day
+                  {currencies.size > 1 && ', other currencies at today’s rates'}.
+                  {total.data && total.data.unconverted.length > 0 && (
+                    <span className="block text-amber-700 dark:text-amber-400">
+                      Not in it (no exchange rate):{' '}
+                      {total.data.unconverted
+                        .map((u) => formatMoney(u.amount, u.currency))
+                        .join(' and ')}
+                    </span>
+                  )}
+                </>
+              }
+            />
+          )}
+          {balances.length > 0 && (
+            <Card title="Balances" className="flex flex-col">
+              {total.data && (
+                <p className="mb-3">
+                  <span className="block text-xs text-slate-500">All together</span>
+                  <span className="block text-3xl font-semibold tracking-tight tabular-nums">
+                    <Wealth cents={total.data.total} currency={total.data.currency} />
+                  </span>
+                </p>
               )}
-            </>
-          }
-        />
+              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                {balances.map((b) => (
+                  <li key={b.currency} className="py-2.5 first:pt-0">
+                    <p className="flex items-baseline justify-between gap-3">
+                      <span className="text-sm text-slate-500">
+                        {b.currency} · {b.count} account{b.count === 1 ? '' : 's'}
+                      </span>
+                      <span className="text-lg font-semibold tabular-nums">
+                        {formatMoney(b.total, b.currency)}
+                      </span>
+                    </p>
+                    <p className="text-right text-xs text-slate-500">
+                      <Amount cents={b.month} currency={b.currency} signed /> this month
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              <ul
+                className="mt-auto flex flex-wrap gap-2 border-t border-slate-100 pt-3 dark:border-slate-800"
+                aria-label="Accounts by kind"
+              >
+                {kinds.map(([type, n]) => {
+                  const { Icon, color } = TYPE_LOOK[type];
+                  return (
+                    <li
+                      key={type}
+                      className="flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                    >
+                      <Icon size={13} style={{ color }} aria-hidden />
+                      {ACCOUNT_TYPES[type]} · {n}
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+          )}
+        </div>
       )}
 
       {[...byCurrency].map(([currency, list]) => {
@@ -124,7 +230,8 @@ export function AccountsPage() {
               {list.map((a) => (
                 <Card key={a.id} className={a.archived ? 'min-w-0 opacity-60' : 'min-w-0'}>
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
+                    <TypeBadge type={a.type} />
+                    <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{a.name}</p>
                       <p className="text-xs text-slate-500">
                         {ACCOUNT_TYPES[a.type]} · {memberName(a.ownerMemberId)}
@@ -214,7 +321,8 @@ export function AccountsPage() {
               return (
                 <Card key={a.id} className={a.archived ? 'opacity-60' : undefined}>
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
+                    <TypeBadge type={a.type} />
+                    <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{a.name}</p>
                       <p className="text-xs text-slate-500">
                         Demat · {memberName(a.ownerMemberId)}

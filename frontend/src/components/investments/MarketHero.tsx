@@ -4,6 +4,7 @@ import { ArrowDownRight, ArrowUpRight, ChevronDown, Upload } from 'lucide-react'
 import { Gauge } from '../charts/Ring';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
+import { FigureRow as Row } from '../ui/FigureRow';
 import { gainClass, signed, type Holding } from '../../lib/investments';
 import { formatMoney } from '../../lib/money';
 import { formatPercent } from '../../lib/percent';
@@ -76,36 +77,6 @@ export function ImportMenu({ items }: { items: { label: string; onSelect: () => 
           ))}
         </ul>
       )}
-    </div>
-  );
-}
-
-/** One figure of the Returns card, with its label and a line under it. */
-function Row({
-  label,
-  value,
-  hint,
-  tone,
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-  tone?: number;
-}) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 py-1.5">
-      <span className="text-sm text-slate-500">{label}</span>
-      <span className="text-right">
-        <span
-          className={clsx(
-            'block font-semibold tabular-nums',
-            tone !== undefined && gainClass(tone),
-          )}
-        >
-          {value}
-        </span>
-        {hint && <span className="block text-xs text-slate-500">{hint}</span>}
-      </span>
     </div>
   );
 }

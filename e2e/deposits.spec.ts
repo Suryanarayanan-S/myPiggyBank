@@ -96,7 +96,8 @@ test('a fixed deposit linked to an account: valued, shown on the account, paid o
   await expect(
     page
       .locator('section', { has: page.getByRole('heading', { name: 'Needs your attention' }) })
-      .getByRole('link', { name: 'Bank FD matures in 45 days' }),
+      // (44 just after midnight, while the server's day, in UTC, is still yesterday)
+      .getByRole('link', { name: /^Bank FD matures in 4[45] days$/ }),
   ).toBeVisible();
 
   // Matured: it is due on the overview, and once paid out it no longer counts.
@@ -291,7 +292,9 @@ test('physical gold by weight: added, waits for a rate, and stops counting once 
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(form).toBeHidden();
   const card = page.getByRole('listitem').filter({ hasText: 'Wedding necklace' });
-  await expect(card).toContainText('10.5 g · 22K (916) · bought 14 Nov 2020 for ₹45,000.00');
+  await expect(card).toContainText('10.5 g');
+  await expect(card).toContainText('22K (916)');
+  await expect(card).toContainText('Bought 14 Nov 2020 for ₹45,000.00');
   await shot(page, '39-gold');
 
   // On the overview, as its own kind.

@@ -5,7 +5,7 @@ import { Link2, Pencil, Plus, X } from 'lucide-react';
 import { useMe } from '../auth/auth';
 import { DepositForm, useDepositRefresh } from '../components/deposits/DepositForm';
 import { LinkTransactions } from '../components/deposits/LinkTransactions';
-import { Tile } from '../components/investments/Tiles';
+import { DepositsSummary, KindBadge, TermBar } from '../components/deposits/DepositParts';
 import { Sparkline } from '../components/dashboard/Sparkline';
 import { ValueChart } from '../components/charts/ValueChart';
 import { addSeries, useInvestmentHistory, useRange } from '../lib/history';
@@ -153,98 +153,113 @@ export function DepositsPage() {
   const closed = all.filter((d) => d.status === 'closed');
   // the totals in the summary currency (and what has no exchange rate to it)
   const s = data?.summary;
+  const showChart = !!s && history?.currency === s.currency;
   const accountName = (id: string | null) => accounts.data?.find((a) => a.id === id)?.name;
   const owner = (id: string | null) =>
     id ? (members.data?.find((m) => m.id === id)?.name ?? 'Shared') : 'Shared';
 
   const row = (d: Deposit) => {
     const sv = d.kind === 'savings';
+    const line = d.status !== 'closed' ? lineOf(d.id) : undefined;
     return (
       <li key={d.id}>
-        <Card className="!p-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
+        <Card className={clsx('flex h-full flex-col !p-4', d.status === 'closed' && 'opacity-80')}>
+          <div className="flex items-start gap-3">
+            <KindBadge kind={d.kind} />
+            <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-2 font-medium">
-                {d.name}
-                <span className={clsx('rounded px-1.5 py-0.5 text-xs', STATUS[d.status].tone)}>
+                <span className="min-w-0 truncate">{d.name}</span>
+                <span className={clsx('rounded-full px-2 py-0.5 text-xs', STATUS[d.status].tone)}>
                   {sv && d.status === 'closed' ? 'Closed' : STATUS[d.status].label}
                 </span>
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="truncate text-xs text-slate-500">
                 {[accountName(d.accountId), owner(d.ownerMemberId)].filter(Boolean).join(' · ')}
               </p>
-              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                {d.kind === 'savings' ? (
-                  <>
-                    {formatMoney(d.principal, d.currency)} put in, at {formatRateBp(d.rateBp)} ·
-                    interest daily, credited {COMPOUNDING[d.compounding].toLowerCase()} · since{' '}
-                    {dayLabel(d.startDate)}
-                  </>
-                ) : (
-                  <>
-                    {d.kind === 'rd'
-                      ? `${formatMoney(d.instalment!, d.currency)} a month × ${d.months}`
-                      : formatMoney(d.principal, d.currency)}{' '}
-                    at {formatRateBp(d.rateBp)} · {COMPOUNDING[d.compounding].toLowerCase()} ·{' '}
-                    {dayLabel(d.startDate)} → {dayLabel(d.maturityDate!)}
-                  </>
-                )}
+            </div>
+            {d.value !== null && (
+              <p className="shrink-0 text-right tabular-nums">
+                <span className="block text-xs text-slate-500">Worth today </span>
+                <span className="block text-lg font-semibold tracking-tight">
+                  {formatMoney(d.value, d.currency)}
+                </span>
               </p>
-              {d.rates && d.rates.length > 1 && (
-                <p className="text-xs text-slate-500">
-                  Rate:{' '}
-                  {d.rates
-                    .map((r) => `${formatRateBp(r.rateBp)} from ${dayLabel(r.from)}`)
-                    .join(', ')}
-                </p>
-              )}
-              {d.kind === 'rd' && d.status !== 'closed' && (
-                <p className="text-xs text-slate-500">
-                  {d.instalmentsDue} of {d.months} instalments paid ·{' '}
-                  {formatMoney(d.principal, d.currency)} put in
-                  {d.book ? ' · booked from the account each month' : ''}
-                </p>
-              )}
-              {d.payoutPerPeriod !== null && (
-                <p className="text-xs text-slate-500">
-                  Pays out {formatMoney(d.payoutPerPeriod, d.currency)} interest{' '}
-                  {COMPOUNDING[d.compounding].toLowerCase()}
-                </p>
-              )}
+            )}
+          </div>
+          {line && (
+            <div className="mt-2 min-w-0">
+              <Sparkline values={line} height={32} />
             </div>
-            <div className="text-right text-sm tabular-nums">
-              {d.value !== null && (
-                <p>
-                  <span className="text-xs text-slate-500">Worth today </span>
-                  <span className="font-semibold">{formatMoney(d.value, d.currency)}</span>
-                </p>
-              )}
-              {d.status !== 'closed' && lineOf(d.id) && (
-                <div className="ml-auto w-32">
-                  <Sparkline values={lineOf(d.id)!} height={32} />
-                </div>
-              )}
-              {d.maturityAmount !== null && (
-                <p>
-                  <span className="text-xs text-slate-500">At maturity </span>
+          )}
+          <TermBar d={d} />
+          <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+            {d.maturityAmount !== null && (
+              <div>
+                <dt className="text-xs text-slate-500">At maturity </dt>
+                <dd className="font-medium tabular-nums">
                   {formatMoney(d.maturityAmount, d.currency)}
-                </p>
-              )}
-              {d.kind === 'savings' && d.interestEarned !== null && (
-                <p>
-                  <span className="text-xs text-slate-500">Interest so far </span>
+                </dd>
+              </div>
+            )}
+            {d.status !== 'closed' && d.daysLeft !== null && (
+              <div>
+                <dt className="text-xs text-slate-500">{d.daysLeft > 0 ? 'Matures' : 'Matured'}</dt>
+                <dd className="font-medium">{whenLeft(d.daysLeft)}</dd>
+              </div>
+            )}
+            {sv && d.interestEarned !== null && (
+              <div>
+                <dt className="text-xs text-slate-500">Interest so far </dt>
+                <dd className="font-medium text-emerald-700 tabular-nums dark:text-emerald-400">
                   {formatMoney(d.interestEarned, d.currency)}
-                </p>
+                </dd>
+              </div>
+            )}
+          </dl>
+          <div className="mt-2 space-y-0.5 text-xs text-slate-500">
+            <p>
+              {sv ? (
+                <>
+                  {formatMoney(d.principal, d.currency)} put in, at {formatRateBp(d.rateBp)} ·
+                  interest daily, credited {COMPOUNDING[d.compounding].toLowerCase()} · since{' '}
+                  {dayLabel(d.startDate)}
+                </>
+              ) : (
+                <>
+                  {d.kind === 'rd'
+                    ? `${formatMoney(d.instalment!, d.currency)} a month × ${d.months}`
+                    : `${formatMoney(d.principal, d.currency)} put in`}{' '}
+                  at {formatRateBp(d.rateBp)}
+                  {d.interest === 'payout'
+                    ? ''
+                    : ` · compounded ${COMPOUNDING[d.compounding].toLowerCase()}`}
+                </>
               )}
-              {d.status !== 'closed' && d.daysLeft !== null && (
-                <p className="text-xs text-slate-500">
-                  {d.daysLeft > 0 ? 'matures' : 'matured'} {whenLeft(d.daysLeft)}
-                </p>
-              )}
-            </div>
+            </p>
+            {d.rates && d.rates.length > 1 && (
+              <p>
+                Rate:{' '}
+                {d.rates
+                  .map((r) => `${formatRateBp(r.rateBp)} from ${dayLabel(r.from)}`)
+                  .join(', ')}
+              </p>
+            )}
+            {d.kind === 'rd' && d.status !== 'closed' && (
+              <p>
+                {d.instalmentsDue} of {d.months} instalments paid ·{' '}
+                {formatMoney(d.principal, d.currency)} put in
+                {d.book ? ' · booked from the account each month' : ''}
+              </p>
+            )}
+            {d.payoutPerPeriod !== null && (
+              <p>
+                Pays out {formatMoney(d.payoutPerPeriod, d.currency)} interest{' '}
+                {COMPOUNDING[d.compounding].toLowerCase()}
+              </p>
+            )}
           </div>
           <Movements d={d} />
-          <div className="mt-2 flex flex-wrap justify-end gap-2">
+          <div className="mt-auto flex flex-wrap justify-end gap-2 pt-3">
             {d.status === 'matured' && (
               <Button
                 variant="secondary"
@@ -309,29 +324,30 @@ export function DepositsPage() {
           {s.unconverted.map((u) => formatMoney(u.amount, u.currency)).join(', ')}
         </p>
       )}
-      {s && history?.currency === s.currency && open.length > 0 && (
-        <ValueChart
-          title="All deposits"
-          points={addSeries(history.days.length, [
-            history.parts.fd,
-            history.parts.rd,
-            history.parts.savings,
-          ]).map((value, i) => ({ date: history.days[i]!, value }))}
-          currency={s.currency}
-          range={range}
-          onRange={setRange}
-          note="Fixed and recurring deposits from their terms, instant access from its linked payments and interest."
-        />
-      )}
-      {s && open.length > 0 && s.principal > 0 && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-          <Tile label="Worth today" value={formatMoney(s.value, s.currency)} />
-          <Tile label="Put in" value={formatMoney(s.principal, s.currency)} />
-          <Tile
-            label="Interest so far"
-            value={formatMoney(s.value - s.principal, s.currency)}
-            tone={s.value - s.principal}
-          />
+      {s && open.length > 0 && (showChart || s.principal > 0) && (
+        <div className={clsx('grid gap-4', showChart && s.principal > 0 && 'lg:grid-cols-3')}>
+          {showChart && (
+            <ValueChart
+              className={s.principal > 0 ? 'lg:col-span-2' : undefined}
+              title="All deposits"
+              points={addSeries(history.days.length, [
+                history.parts.fd,
+                history.parts.rd,
+                history.parts.savings,
+              ]).map((value, i) => ({ date: history.days[i]!, value }))}
+              currency={s.currency}
+              range={range}
+              onRange={setRange}
+              note="Fixed and recurring deposits from their terms, instant access from its linked payments and interest."
+            />
+          )}
+          {s.principal > 0 && (
+            <DepositsSummary
+              summary={s}
+              open={open}
+              className={showChart ? undefined : 'lg:max-w-md'}
+            />
+          )}
         </div>
       )}
       {data && all.length === 0 && (
@@ -348,13 +364,14 @@ export function DepositsPage() {
         if (list.length === 0) return null;
         return (
           <section key={sec.kind} className="space-y-2" aria-labelledby={`dep-${sec.kind}`}>
-            <div>
+            <div className="flex items-baseline gap-2">
               <h2 id={`dep-${sec.kind}`} className="text-lg font-semibold">
                 {sec.title}
               </h2>
-              <p className="text-xs text-slate-500">{sec.note}</p>
+              <span className="text-sm text-slate-500 tabular-nums">{list.length}</span>
             </div>
-            <ul className="space-y-3">{list.map(row)}</ul>
+            <p className="text-xs text-slate-500">{sec.note}</p>
+            <ul className="grid gap-3 md:grid-cols-2">{list.map(row)}</ul>
           </section>
         );
       })}
@@ -363,7 +380,7 @@ export function DepositsPage() {
           <h2 className="text-sm font-semibold tracking-wide text-slate-500 uppercase">
             Paid out and closed
           </h2>
-          <ul className="space-y-3">{closed.map(row)}</ul>
+          <ul className="grid gap-3 md:grid-cols-2">{closed.map(row)}</ul>
         </section>
       )}
       {linking && (

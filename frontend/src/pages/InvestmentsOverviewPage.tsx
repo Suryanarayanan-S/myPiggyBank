@@ -1,4 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
+import clsx from 'clsx';
+import { KindBadge } from '../components/deposits/DepositParts';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { ValueChart } from '../components/charts/ValueChart';
 import { Returns } from '../components/investments/Returns';
@@ -92,6 +94,7 @@ export function InvestmentsOverviewPage() {
           : undefined,
     },
   ];
+  const showChart = !!h && h.currency === currency;
   const total = parts.reduce((s, p) => s + p.value, 0);
   const soon = maturingSoon(deposits.data?.deposits ?? []);
   const unconverted = [
@@ -139,8 +142,21 @@ export function InvestmentsOverviewPage() {
       )}
       {loaded && anything && (
         <>
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <div className="grid gap-4 lg:grid-cols-3">
+            {showChart && (
+              <ValueChart
+                title="Everything invested"
+                className="flex min-w-0 flex-col lg:col-span-2"
+                height={260}
+                points={h.days.map((date, i) => ({ date, value: h.total[i]! }))}
+                currency={currency}
+                range={range}
+                onRange={setRange}
+                note="Market holdings at their prices then, deposits from their terms, gold at that day’s rate — other currencies at today’s rates."
+              />
+            )}
             <InvestmentMix
+              className={showChart ? undefined : 'lg:col-span-3'}
               currency={currency}
               rows={parts
                 .filter((p) => p.has || p.value > 0)
@@ -155,18 +171,6 @@ export function InvestmentsOverviewPage() {
                   line: h?.currency === currency ? h.parts[p.key] : undefined,
                 }))}
             />
-            {h && h.currency === currency && (
-              <ValueChart
-                title="Everything invested"
-                className="flex min-w-0 flex-col"
-                height={260}
-                points={h.days.map((date, i) => ({ date, value: h.total[i]! }))}
-                currency={currency}
-                range={range}
-                onRange={setRange}
-                note="Market holdings at their prices then, deposits from their terms, gold at that day’s rate — other currencies at today’s rates."
-              />
-            )}
           </div>
           {atCost && (
             <p className="text-xs text-slate-500">
@@ -193,15 +197,31 @@ export function InvestmentsOverviewPage() {
             </Link>
           }
         >
-          <ul className="space-y-2 text-sm">
+          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
             {soon.map((d) => (
-              <li key={d.id} className="flex flex-wrap items-baseline justify-between gap-x-3">
-                <span className="font-medium">{d.name}</span>
-                <span className="text-slate-600 tabular-nums dark:text-slate-300">
-                  {formatMoney(d.maturityAmount, d.currency)}{' '}
-                  {d.status === 'matured' ? 'matured' : 'on'} {dayLabel(d.maturityDate)} (
-                  {whenLeft(d.daysLeft)})
-                  {d.status === 'matured' && ' — mark it paid out once the money is in'}
+              <li key={d.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                <KindBadge kind={d.kind} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{d.name}</span>
+                  <span className="block text-xs text-slate-500">
+                    {d.status === 'matured' ? 'matured' : 'on'} {dayLabel(d.maturityDate)}
+                    {d.status === 'matured' && ' — mark it paid out once the money is in'}
+                  </span>
+                </span>
+                <span className="shrink-0 text-right">
+                  <span className="block text-sm font-semibold tabular-nums">
+                    {formatMoney(d.maturityAmount, d.currency)}
+                  </span>
+                  <span
+                    className={clsx(
+                      'mt-0.5 inline-block rounded-full px-2 py-0.5 text-xs font-medium',
+                      d.status === 'matured' || d.daysLeft <= 7
+                        ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                        : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+                    )}
+                  >
+                    {whenLeft(d.daysLeft)}
+                  </span>
                 </span>
               </li>
             ))}

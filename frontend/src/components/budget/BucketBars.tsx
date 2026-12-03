@@ -5,10 +5,18 @@ import { formatPercent } from '../../lib/percent';
 import { useBucketNames } from '../../lib/buckets';
 import { type MonthSummary } from '../../lib/types';
 
-export function BucketBars({ s, actions }: { s: MonthSummary; actions?: React.ReactNode }) {
+export function BucketBars({
+  s,
+  actions,
+  className,
+}: {
+  s: MonthSummary;
+  actions?: React.ReactNode;
+  className?: string;
+}) {
   const names = useBucketNames();
   return (
-    <Card title="50 / 30 / 20" actions={actions}>
+    <Card title="50 / 30 / 20" actions={actions} className={className}>
       <div className="space-y-5">
         {s.buckets.map((b) => {
           const diff = Math.abs(b.actual - b.target);

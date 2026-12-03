@@ -77,15 +77,18 @@ export function BudgetPage() {
               </p>
             </Card>
           )}
-          <SummaryCards s={s} />
-          <BucketBars
-            s={s}
-            actions={
-              <Button variant="ghost" onClick={() => setEditTargets(true)}>
-                <SlidersHorizontal size={16} aria-hidden /> Edit targets
-              </Button>
-            }
-          />
+          <div className="grid gap-4 lg:grid-cols-3">
+            <SummaryCards s={s} />
+            <BucketBars
+              className="lg:col-span-2"
+              s={s}
+              actions={
+                <Button variant="ghost" onClick={() => setEditTargets(true)}>
+                  <SlidersHorizontal size={16} aria-hidden /> Edit targets
+                </Button>
+              }
+            />
+          </div>
           <FormError error={copy.error} />
           <CategoryLimits
             s={s}

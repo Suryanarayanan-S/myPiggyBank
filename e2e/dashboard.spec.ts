@@ -77,20 +77,11 @@ test('dashboard shows period totals, insights, charts with table views', async (
   await cashFlow.getByRole('button', { name: 'Show chart' }).click();
   await shot(page, '12-dashboard');
 
-  // the spending in detail is under Spending → Overview, for the same period
-  // the figures open it: Spending → Overview for the same period
-  await page.getByRole('link', { name: /^Savings rate — open Spending overview/ }).click();
-  await expect(page).toHaveURL(/\/spending\?period=last-3/);
-  await expect(page.getByRole('radio', { name: 'Last 3 months' })).toBeChecked();
-  for (const title of [
-    'Savings rate',
-    'Share of income',
-    'Where the money went',
-    'Spending by family member',
-  ])
+  // the figures open Spending at the period's last month: its budget and the year before it
+  await page.getByRole('link', { name: /^Savings rate — open Spending/ }).click();
+  await expect(page).toHaveURL(/\/spending\?month=\d{4}-\d\d$/);
+  for (const title of ['Month by month', 'Savings rate', 'Share of income', 'Who spent'])
     await expect(page.getByRole('heading', { name: title })).toBeVisible();
-  await page.getByRole('link', { name: 'Budget', exact: true }).click();
-  await expect(page).toHaveURL(/\/spending\/budget(\?|$)/);
 
   // a payment without a category: the dashboard says so and leads to them
   const added = await page.request.post('/api/transactions', {

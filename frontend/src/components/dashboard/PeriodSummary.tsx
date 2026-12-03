@@ -33,7 +33,7 @@ function Delta({ diff, upIsGood, text }: { diff: number; upIsGood: boolean; text
   );
 }
 
-/** One figure of the period; it opens Spending → Overview for the same period. */
+/** One figure of the period; it opens Spending at the last month of the period. */
 function Cell({
   to,
   title,
@@ -60,7 +60,7 @@ function Cell({
           className="transition-transform group-hover:translate-x-0.5"
           aria-hidden
         />
-        <span className="sr-only">— open Spending overview</span>
+        <span className="sr-only">— open Spending</span>
       </h3>
       {children}
     </Link>

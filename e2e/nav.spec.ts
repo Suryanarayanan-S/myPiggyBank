@@ -25,27 +25,25 @@ test('two workspaces, their sections, related pages as tabs, and old links still
     'Reports',
     'Settings',
   ]);
-  await page.goto('/spending/budget?month=2026-05');
+  await page.goto('/spending?month=2026-05');
   await workspaces.getByRole('link', { name: /^The Treasure/ }).click();
   await expect(page).toHaveURL(/\/investments$/);
   await expect(sections).toHaveText(['Investments', 'Wealth', 'Analytics', 'Settings']);
   await page.goto('/wealth/goals');
   // back where it was left in each
   await workspaces.getByRole('link', { name: /^The Pocket/ }).click();
-  await expect(page).toHaveURL(/\/spending\/budget\?month=2026-05$/);
+  await expect(page).toHaveURL(/\/spending\?month=2026-05$/);
   await workspaces.getByRole('link', { name: /^The Treasure/ }).click();
   await expect(page).toHaveURL(/\/wealth\/goals$/);
   // Settings is in both, and stays in the workspace it was opened from
   await openSection(page, 'Settings');
   await expect(sections).toHaveText(['Investments', 'Wealth', 'Analytics', 'Settings']);
 
-  // Spending: Overview · Budget; the month goes along
+  // Spending is one page (the budget and the months before it); the old Budget tab leads there
   await openSection(page, 'Spending');
   await expect(page).toHaveURL(/\/spending$/);
-  const tabs = page.getByRole('navigation', { name: 'Spending pages' });
-  await expect(tabs.getByRole('link')).toHaveText(['Overview', 'Budget']);
+  await expect(page.getByRole('navigation', { name: 'Spending pages' })).toHaveCount(0);
   await page.goto('/spending/budget?month=2026-05');
-  await tabs.getByRole('link', { name: 'Overview' }).click();
   await expect(page).toHaveURL(/\/spending\?month=2026-05$/);
 
   // Transactions: Transactions · Accounts · Recurring · Import; the month goes along too
@@ -98,7 +96,7 @@ test('two workspaces, their sections, related pages as tabs, and old links still
     ['/spending/recurring', '/transactions/recurring'],
     ['/spending/import', '/transactions/import'],
     ['/goals', '/wealth/goals'],
-    ['/budget?month=2026-05', '/spending/budget?month=2026-05'],
+    ['/budget?month=2026-05', '/spending?month=2026-05'],
     ['/budget/overview', '/spending'],
     ['/budget/entry?month=2026-05', '/spending/entry?month=2026-05'],
     ['/insights?x=1', '/reports/insights?x=1'],

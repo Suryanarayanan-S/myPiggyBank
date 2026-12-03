@@ -2,6 +2,7 @@ import {
   CartesianGrid,
   Line,
   LineChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -32,7 +33,29 @@ const bpTicks = (values: (number | null)[]) => {
 const dot = (n: number, color: string) =>
   n <= 12 ? { r: 3, fill: color, stroke: SURFACE, strokeWidth: 2 } : false;
 
-export function SavingsRateChart({ d }: { d: Dashboard }) {
+/** A month marked on the line (the one open on the page), and a click on a month to open it. */
+type Pick = { selected?: string; onPick?: (month: string) => void };
+function picking(months: { month: string }[], { selected, onPick }: Pick) {
+  return {
+    mark: selected ? (
+      <ReferenceLine x={shortMonth(selected)} stroke={AXIS} strokeDasharray="4 3" />
+    ) : null,
+    chart: onPick
+      ? {
+          className: 'cursor-pointer',
+          onClick: (e: { activeTooltipIndex?: unknown }) => {
+            // nothing under the pointer (an axis, the margin): null, which is not month 0
+            const i = e?.activeTooltipIndex;
+            if (i === null || i === undefined || i === '') return;
+            const m = months[Number(i)];
+            if (m) onPick(m.month);
+          },
+        }
+      : {},
+  };
+}
+
+export function SavingsRateChart({ d, ...pick }: { d: Dashboard } & Pick) {
   const names = useBucketNames();
   const data = d.months.map((m) => ({
     label: shortMonth(m.month),
@@ -40,6 +63,7 @@ export function SavingsRateChart({ d }: { d: Dashboard }) {
     rate: m.savingsRateBp,
   }));
   const ticks = bpTicks(data.map((x) => x.rate));
+  const { mark, chart } = picking(d.months, pick);
   return (
     <ChartCard
       title="Savings rate"
@@ -53,8 +77,9 @@ export function SavingsRateChart({ d }: { d: Dashboard }) {
     >
       <div className="h-56">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+          <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} {...chart}>
             <CartesianGrid vertical={false} stroke={GRID} />
+            {mark}
             <XAxis
               dataKey="label"
               tick={axisTick}
@@ -105,10 +130,11 @@ export function SavingsRateChart({ d }: { d: Dashboard }) {
   );
 }
 
-export function ShareChart({ d }: { d: Dashboard }) {
+export function ShareChart({ d, ...pick }: { d: Dashboard } & Pick) {
   const names = useBucketNames();
   const buckets = BUCKET_KEYS;
   const data = d.months.map((m) => ({ label: shortMonth(m.month), ...m.sharesBp }));
+  const { mark, chart } = picking(d.months, pick);
   const ticks = bpTicks(
     d.months.flatMap((m) => [m.sharesBp.essentials, m.sharesBp.fun, m.sharesBp.future]),
   );
@@ -133,8 +159,9 @@ export function ShareChart({ d }: { d: Dashboard }) {
     >
       <div className="h-56">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+          <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} {...chart}>
             <CartesianGrid vertical={false} stroke={GRID} />
+            {mark}
             <XAxis
               dataKey="label"
               tick={axisTick}

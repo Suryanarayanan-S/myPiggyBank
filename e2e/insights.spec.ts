@@ -30,10 +30,6 @@ test('insights name what stands out, on their page and on the dashboard', async 
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await openSection(page, 'Spending');
-  await page
-    .getByRole('navigation', { name: 'Spending pages' })
-    .getByRole('link', { name: 'Budget' })
-    .click();
   await page.getByRole('link', { name: 'Quick entry' }).click();
   await page.getByLabel('Salary', { exact: true }).fill('3000');
   await page.getByLabel('Groceries', { exact: true }).fill('300');
@@ -58,5 +54,5 @@ test('insights name what stands out, on their page and on the dashboard', async 
   });
   await expect(card.getByText(sentence)).toBeVisible();
   await card.getByRole('link', { name: 'See' }).first().click();
-  await expect(page).toHaveURL(/\/budget\?month=/);
+  await expect(page).toHaveURL(/\/spending\?month=/);
 });

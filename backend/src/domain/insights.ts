@@ -149,7 +149,7 @@ export function findInsights(input: InsightInput): Insight[] {
         kind: 'rising',
         tone: upTone(cat),
         data: { category: name.get(cat), amounts: a, months: full.slice(3) },
-        link: `/spending/budget?month=${last}`,
+        link: `/spending?month=${last}`,
         size: a[2]! - a[0]!,
       });
     }
@@ -171,7 +171,7 @@ export function findInsights(input: InsightInput): Insight[] {
         kind: 'vsAverage',
         tone: diff > 0 ? upTone(cat) : downTone(cat),
         data: { category: name.get(cat), month: last, amount, usual, bp: bp(diff, usual) },
-        link: `/spending/budget?month=${last}`,
+        link: `/spending?month=${last}`,
         size: Math.abs(diff),
       };
     }
@@ -193,7 +193,7 @@ export function findInsights(input: InsightInput): Insight[] {
       kind: 'overLimit',
       tone: 'warning',
       data: { category: name.get(l.categoryId), over: actual - l.amount, pastMonthsOver },
-      link: `/spending/budget?month=${current}`,
+      link: `/spending?month=${current}`,
       size: actual - l.amount,
     });
   }

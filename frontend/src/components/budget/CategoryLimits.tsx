@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, TrendingUp } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { FormError } from '../ui/Field';
 import { Progress } from '../ui/Progress';
@@ -10,6 +10,7 @@ import { groupCategories, type GroupedCategory } from '../../lib/categoryGroups'
 import { formatMoney, parseMoneyInput } from '../../lib/money';
 import { formatPercent } from '../../lib/percent';
 import { useBucketNames } from '../../lib/buckets';
+import { aboveUsual, usualOf } from '../../lib/usual';
 import { type Bucket, type CategorySummary, type MonthSummary } from '../../lib/types';
 
 const asInput = (cents: number | null) =>
@@ -22,7 +23,16 @@ const BUCKET_COLOR: Record<Bucket, string> = {
 
 type Save = ((limit: { categoryId: string; amount: number | null }) => void) | null;
 
-export function CategoryLimits({ s, actions }: { s: MonthSummary; actions?: React.ReactNode }) {
+export function CategoryLimits({
+  s,
+  actions,
+  usual,
+}: {
+  s: MonthSummary;
+  actions?: React.ReactNode;
+  /** each category's usual month (the average of the months before), to compare with */
+  usual?: Map<string, number>;
+}) {
   const names = useBucketNames();
   const queryClient = useQueryClient();
   const save = useMutation({
@@ -36,7 +46,8 @@ export function CategoryLimits({ s, actions }: { s: MonthSummary; actions?: Reac
   return (
     <Card title="Categories" actions={actions}>
       <p className="mb-4 text-sm text-slate-500">
-        Where the money went this month.{' '}
+        Where the money went this month
+        {usual ? ', and what a month usually costs (the average of the year before)' : ''}.{' '}
         {s.limitsEditable
           ? 'Set an optional monthly limit on any category.'
           : `Limits are shown converted to ${s.currency}; switch to your spending currency to change them.`}
@@ -73,6 +84,8 @@ export function CategoryLimits({ s, actions }: { s: MonthSummary; actions?: Reac
                   currency={s.currency}
                   color={BUCKET_COLOR[g.bucket]}
                   save={s.limitsEditable ? save.mutate : null}
+                  usual={usual ? usualOf(usual, c.categoryId) : null}
+                  saving={g.bucket === 'future'}
                 />
               ))}
             </ul>
@@ -115,16 +128,38 @@ function Row({
   currency,
   color,
   save,
+  usual,
+  saving,
 }: {
   c: GroupedCategory;
   currency: string;
   color: string;
   save: Save;
+  /** what this category usually costs a month; null when not known */
+  usual: number | null;
+  /** a saving category: more than usual is good news, not a warning */
+  saving: boolean;
 }) {
+  const up = usual === null ? null : aboveUsual(c.actual, usual);
   return (
     <li>
       <div className="flex items-baseline justify-between gap-3 text-sm">
-        <span className="truncate">{c.name}</span>
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span className="truncate">{c.name}</span>
+          {up !== null && (
+            <span
+              className={clsx(
+                'inline-flex shrink-0 items-center gap-1 self-center rounded-full px-1.5 py-0.5 text-[11px] font-medium tabular-nums',
+                saving
+                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+              )}
+            >
+              <TrendingUp size={12} aria-hidden />+{formatPercent(up)}
+              <span className="sr-only"> more than usual</span>
+            </span>
+          )}
+        </span>
         <span className="font-medium tabular-nums">{formatMoney(c.actual, currency)}</span>
       </div>
       <div className="mt-1.5">
@@ -157,6 +192,11 @@ function Row({
           </span>
         ) : (
           <span className="text-slate-500 tabular-nums">{formatPercent(c.shareBp)} of bucket</span>
+        )}
+        {usual !== null && usual > 0 && (
+          <span className="mr-auto text-slate-500 tabular-nums">
+            · usually {formatMoney(usual, currency)}
+          </span>
         )}
         <LimitEditor c={c} currency={currency} save={save} />
       </div>

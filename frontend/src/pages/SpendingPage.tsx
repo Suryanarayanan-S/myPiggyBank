@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { AlertTriangle, Copy, PencilLine, SlidersHorizontal } from 'lucide-react';
 import { useMe } from '../auth/auth';
 import { BucketBars } from '../components/budget/BucketBars';
 import { CategoryLimits } from '../components/budget/CategoryLimits';
 import { SummaryCards } from '../components/budget/SummaryCards';
+import { WhoSpent } from '../components/budget/WhoSpent';
+import { SavingsRateChart, ShareChart } from '../components/dashboard/TrendCharts';
 import { TargetsForm } from '../components/budget/TargetsForm';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
@@ -14,11 +16,27 @@ import { Modal } from '../components/ui/Modal';
 import { MonthNav } from '../components/ui/MonthNav';
 import { api } from '../lib/api';
 import { formatMoney } from '../lib/money';
-import { isMonth, localMonth } from '../lib/months';
+import type { Dashboard } from '../lib/dashboardTypes';
+import { isMonth, localMonth, monthTitle, shiftMonth } from '../lib/months';
 import type { MonthSummary } from '../lib/types';
-import { useViewCurrency, withView } from '../lib/viewCurrency';
+import { usualBefore } from '../lib/usual';
+import { useViewCurrency, withView, type View } from '../lib/viewCurrency';
 
-export function BudgetPage() {
+/** The dashboard figures from one month to another (shared with the Dashboard's cache). */
+const useDashboard = (from: string, to: string, view: View) =>
+  useQuery({
+    queryKey: ['dashboard', from, to, view],
+    queryFn: () => api.get<Dashboard>(withView(`/dashboard?from=${from}&to=${to}`, view)),
+    placeholderData: keepPreviousData,
+  });
+
+/**
+ * Spending: one month against its plan — where the income went, the 50 / 30 / 20 buckets, each
+ * category with its limit — and against the months before it: each category and person beside
+ * a usual month, and the savings rate and the buckets' shares month by month, the open month
+ * marked (a click on another month opens it).
+ */
+export function SpendingPage() {
   const [params, setParams] = useSearchParams();
   const month = isMonth(params.get('month')) ? params.get('month')! : localMonth();
   const me = useMe();
@@ -34,12 +52,21 @@ export function BudgetPage() {
     mutationFn: () => api.post<MonthSummary>(`/budget/${month}/copy-previous`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['budget', month] }),
   });
+  // the year before the month and the month itself: the lines and what is usual
+  const span = useDashboard(shiftMonth(month, -12), month, view);
+  const one = useDashboard(month, month, view);
+  // only once both are this month's in this currency (not the last ones kept while loading)
+  const thisOne = one.data && !one.isPlaceholderData ? one.data : null;
+  const usual =
+    span.data && !span.isPlaceholderData && thisOne ? usualBefore(span.data, thisOne) : null;
+  const year = span.data && { ...span.data, months: span.data.months.slice(-12) };
+  const open = (m: string) => setParams({ month: m }, { replace: true });
   const s = summary.data;
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <MonthNav month={month} onChange={(m) => setParams({ month: m }, { replace: true })} />
+        <MonthNav month={month} onChange={open} />
         <div className="flex flex-wrap items-center gap-4">
           <Link
             to={`/transactions?month=${month}`}
@@ -79,19 +106,22 @@ export function BudgetPage() {
           )}
           <div className="grid gap-4 lg:grid-cols-3">
             <SummaryCards s={s} />
-            <BucketBars
-              className="lg:col-span-2"
-              s={s}
-              actions={
-                <Button variant="ghost" onClick={() => setEditTargets(true)}>
-                  <SlidersHorizontal size={16} aria-hidden /> Edit targets
-                </Button>
-              }
-            />
+            <div className="flex flex-col gap-4 lg:col-span-2">
+              <BucketBars
+                s={s}
+                actions={
+                  <Button variant="ghost" onClick={() => setEditTargets(true)}>
+                    <SlidersHorizontal size={16} aria-hidden /> Edit targets
+                  </Button>
+                }
+              />
+              {thisOne && <WhoSpent one={thisOne} usual={usual} className="flex-1" />}
+            </div>
           </div>
           <FormError error={copy.error} />
           <CategoryLimits
             s={s}
+            usual={usual?.categories}
             actions={
               s.limitsEditable && (
                 <Button variant="ghost" disabled={copy.isPending} onClick={() => copy.mutate()}>
@@ -101,6 +131,29 @@ export function BudgetPage() {
             }
           />
         </>
+      )}
+
+      {year && year.months.some((m) => m.netIncome !== 0 || m.spent !== 0) && (
+        <section aria-labelledby="by-month" className="space-y-3">
+          <header className="flex flex-wrap items-baseline justify-between gap-x-3 pt-1">
+            <h2 id="by-month" className="text-lg font-semibold tracking-tight">
+              Month by month
+            </h2>
+            <p className="text-xs text-slate-500">
+              The year to {monthTitle(month)} · choose a month on a line to open it
+            </p>
+          </header>
+          <div
+            className={
+              span.isPlaceholderData
+                ? 'grid gap-4 opacity-60 transition-opacity lg:grid-cols-2'
+                : 'grid gap-4 lg:grid-cols-2'
+            }
+          >
+            <SavingsRateChart d={year} selected={month} onPick={open} />
+            <ShareChart d={year} selected={month} onPick={open} />
+          </div>
+        </section>
       )}
 
       {editTargets && me.data && (

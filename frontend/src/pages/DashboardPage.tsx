@@ -35,10 +35,8 @@ export function DashboardPage() {
     queryFn: () => api.get<InsightsResponse>(withView('/insights', view)),
   });
 
-  // Spending → Overview for the same period (savings rate, 50/30/20, where the money went)
-  const spendingLink = `/spending?${new URLSearchParams(
-    preset === 'custom' ? { period: preset, from: custom.from, to: custom.to } : { period: preset },
-  )}`;
+  // Spending at the period's last month: the budget, and the months before it
+  const spendingLink = `/spending?month=${range.to}`;
 
   // nothing recorded in the period: say so instead of a card of zeros
   const empty = !!d && d.totals.netIncome === 0 && d.totals.spent === 0 && d.totals.future === 0;

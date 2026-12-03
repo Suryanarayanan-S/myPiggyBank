@@ -7,8 +7,7 @@ import { RegisterPage } from './pages/RegisterPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { AccountsPage } from './pages/AccountsPage';
 import { TransactionsPage } from './pages/TransactionsPage';
-import { BudgetPage } from './pages/BudgetPage';
-import { BudgetOverviewPage } from './pages/BudgetOverviewPage';
+import { SpendingPage } from './pages/SpendingPage';
 import { CurrenciesPage } from './pages/CurrenciesPage';
 import { MonthEntryPage } from './pages/MonthEntryPage';
 import { ImportPage } from './pages/ImportPage';
@@ -23,11 +22,6 @@ import { InsightsPage } from './pages/InsightsPage';
 import { RecurringPage } from './pages/RecurringPage';
 import { Moved, SectionLayout, type SectionTab } from './layout/SectionTabs';
 
-/** Where the money went: the month (and Overview's period) go along between tabs. */
-const SPENDING_TABS: SectionTab[] = [
-  { to: '/spending', label: 'Overview', end: true },
-  { to: '/spending/budget', label: 'Budget' },
-];
 /** The money itself: transactions, the accounts they are in, and how they get there. */
 const TRANSACTION_TABS: SectionTab[] = [
   { to: '/transactions', label: 'Transactions', end: true },
@@ -65,19 +59,8 @@ export function App() {
           }
         >
           <Route index element={<DashboardPage />} />
-          <Route
-            path="spending"
-            element={
-              <SectionLayout
-                name="Spending"
-                tabs={SPENDING_TABS}
-                carry={['month', 'period', 'from', 'to']}
-              />
-            }
-          >
-            <Route index element={<BudgetOverviewPage />} />
-            <Route path="budget" element={<BudgetPage />} />
-          </Route>
+          <Route path="spending" element={<SpendingPage />} />
+          <Route path="spending/budget" element={<Moved to="/spending" />} />
           <Route path="spending/entry" element={<MonthEntryPage />} />
           <Route
             path="transactions"
@@ -126,7 +109,7 @@ export function App() {
           <Route path="spending/recurring" element={<Moved to="/transactions/recurring" />} />
           <Route path="spending/import" element={<Moved to="/transactions/import" />} />
           <Route path="goals" element={<Moved to="/wealth/goals" />} />
-          <Route path="budget" element={<Moved to="/spending/budget" />} />
+          <Route path="budget" element={<Moved to="/spending" />} />
           <Route path="budget/overview" element={<Moved to="/spending" />} />
           <Route path="budget/entry" element={<Moved to="/spending/entry" />} />
           <Route path="insights" element={<Moved to="/reports/insights" />} />

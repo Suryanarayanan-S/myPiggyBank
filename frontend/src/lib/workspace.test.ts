@@ -30,10 +30,10 @@ describe('workspaces', () => {
   });
 
   it('returns to the last page of each, until logged out', () => {
-    rememberPlace('pocket', '/spending/budget?month=2026-05');
+    rememberPlace('pocket', '/spending?month=2026-05');
     rememberPlace('treasure', '/wealth/goals');
     rememberPlace('treasure', '/settings');
-    expect(placeIn('pocket')).toBe('/spending/budget?month=2026-05');
+    expect(placeIn('pocket')).toBe('/spending?month=2026-05');
     expect(placeIn('treasure')).toBe('/wealth/goals');
     localStorage.setItem('pb-workspace-treasure', '//elsewhere.example/investments');
     expect(placeIn('treasure')).toBe('/investments');

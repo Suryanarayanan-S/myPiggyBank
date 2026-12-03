@@ -28,10 +28,6 @@ test('quick entry fills a month and the budget shows 50/30/20, unused and saving
   await expect(page.getByRole('dialog')).toBeHidden();
 
   await openSection(page, 'Spending');
-  await page
-    .getByRole('navigation', { name: 'Spending pages' })
-    .getByRole('link', { name: 'Budget' })
-    .click();
   await page.getByRole('link', { name: 'Quick entry' }).click();
   const amounts: Record<string, string> = {
     Salary: '3750',
@@ -86,4 +82,16 @@ test('quick entry fills a month and the budget shows 50/30/20, unused and saving
   await expect(page.getByLabel('Rent', { exact: true })).toHaveValue('912,00');
   await expect(page.getByLabel('Phone', { exact: true })).toHaveValue('');
   await expect(page.getByText('Unused').locator('..')).toContainText('3.790,00 €');
+
+  // a dearer month: each category beside its usual month, a clear rise flagged
+  await page.getByLabel('Groceries', { exact: true }).fill('400');
+  await page.getByRole('button', { name: 'Save month' }).click();
+  await expect(page.getByText('Saved')).toBeVisible();
+  await page.getByRole('link', { name: 'Back to budget' }).click();
+  const groceries = page.getByRole('listitem').filter({ hasText: /^Groceries/ });
+  await expect(groceries).toContainText('usually 296,00 €');
+  await expect(groceries).toContainText('+35.1 % more than usual');
+  await expect(page.getByRole('heading', { name: 'Month by month' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Who spent' })).toBeVisible();
+  await shot(page, '08b-spending-next-month');
 });
